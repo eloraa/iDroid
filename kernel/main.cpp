@@ -65,7 +65,7 @@ namespace {
 
 void usage() {
   fprintf(stderr,
-          "usage: ikernel --root DIR [--direct-lookup] [--log trap,missing,load,vm,path] [-e KEY=VALUE]... "
+          "usage: ikernel --root DIR [--cwd GUEST_DIR] [--direct-lookup] [--log trap,missing,load,vm,path] [-e KEY=VALUE]... "
           "[--device-model MODEL] [--phone-display WxH@SCALE] [--dynamic-island activities|always] [--panel-port N] [--panel-socket PATH] [--audio-socket PATH] [--panel WxH[@PPI]] [--touch-rotate DEG] [--refresh HZ] [--glass-lead US] [--home-cores] [--adaptive-phase] [--no-frame-pace] [--serial SERIAL] [--sileo] [--tweaks] [--gpu SOCKET | --gpu-record FILE] [--gpu-not PROGRAM]... [--gpu-only PROGRAM]... "
           "[--bluetooth-socket PATH] [--carplay-bluetooth] [--carplay] [--casefold-volume PATH] "
           "[--scratch DIR] [--pacga-trap] [--rcv-spin US] [--battery-socket PATH] [--torch-socket PATH] [--wifi-socket PATH] "
@@ -118,6 +118,7 @@ int main(int argc, char** argv) {
   const char* gpu_record = nullptr;
   const char* gpu_host = nullptr;
   const char* scratch = nullptr;
+  const char* guest_cwd = nullptr;
   const char* fold_volume = nullptr;
   const char* battery_socket = nullptr;
   const char* torch_socket = nullptr;
@@ -133,6 +134,7 @@ int main(int argc, char** argv) {
   int i = 1;
   for (; i < argc && argv[i][0] == '-'; ++i) {
     if (!strcmp(argv[i], "--root") && i + 1 < argc) root = argv[++i];
+    else if (!strcmp(argv[i], "--cwd") && i + 1 < argc) guest_cwd = argv[++i];
     else if (!strcmp(argv[i], "--direct-lookup")) path::g_direct_lookup = true;
     else if (!strcmp(argv[i], "--avc-decoder")) avc::requested |= avc::kAvc;
     else if (!strcmp(argv[i], "--hevc-decoder")) avc::requested |= avc::kHevc;
@@ -277,6 +279,10 @@ int main(int argc, char** argv) {
   threads::qos_nice_init();
   if (scratch) path::set_shm_parent(scratch);
   path::set_root(root);
+  if (guest_cwd && (guest_cwd[0] != '/' || path::chdir(guest_cwd) != 0)) {
+    fprintf(stderr, "ikernel: invalid guest cwd: %s\n", guest_cwd);
+    return 2;
+  }
   if (bluetooth::socket_path) {
     // Keep the idle VM fallback for other roots or a developer's own transport.
     const auto& model = identity::get();
