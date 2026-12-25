@@ -1924,12 +1924,20 @@ extern "C" void idroid_signal_dispatch(int sig, siginfo_t* si, void* ctx) {
       }
       return;
     }
-    case SIGILL:
+    case SIGILL: {
+      const auto pc = uc->uc_mcontext.pc;
+      uint32_t insn = 0;
+      const bool have_insn = trap::copy_in(&insn, pc, sizeof insn);
       if (si->si_code == ILL_ILLOPC && isa_compat::emulate(uc)) return;
       if (emulate_sysreg(uc)) return;
+      ILOG(kMissing,
+           "unhandled guest SIGILL code=%d pc=%#llx insn=%s%08x addr=%p hwcap=%#lx hwcap2=%#lx",
+           si->si_code, static_cast<unsigned long long>(pc), have_insn ? "" : "unreadable/",
+           insn, si->si_addr, getauxval(AT_HWCAP), getauxval(AT_HWCAP2));
       if (deliver_guest_fault(sig, si, uc)) return;
       crash_report(sig, si, uc, "illegal instruction");
       break;
+    }
     case SIGTRAP:
       if (probe_hit(uc)) return;
       if (deliver_guest_fault(sig, si, uc)) return;
